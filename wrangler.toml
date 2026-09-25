@@ -8,7 +8,7 @@
 # convention. That file is kept for anyone deploying this to Pages instead, and
 # both entries import the same gate modules.
 
-name = "bouncer"
+name = "bouncer-gates"
 main = "worker/index.js"
 compatibility_date = "2026-01-01"
 
@@ -19,3 +19,10 @@ binding = "ASSETS"
 # when none does. Without this the Worker runs on every asset request too, which
 # is slower and pointless.
 not_found_handling = "404-page"
+
+# The usage counter behind /api/ping. Enable Analytics Engine once for the
+# account in the dashboard (Workers, Analytics Engine), or the deploy fails with
+# error 10089. After that the dataset appears on first write. Query it with `node tools/stats.mjs`.
+[[analytics_engine_datasets]]
+binding = "PINGS"
+dataset = "bouncer_gates_pings"

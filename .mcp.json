@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bouncer-gates": {
+      "command": "node",
+      "args": [
+        "bin/bouncer-gates.mjs",
+        "--mcp"
+      ]
+    }
+  }
+}

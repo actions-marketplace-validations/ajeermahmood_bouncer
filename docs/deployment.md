@@ -6,7 +6,7 @@ there is a single implementation of every rule.
 
 | Target | Serves | Live | Config |
 |---|---|---|---|
-| Cloudflare Workers | the site and `/api/scan` | [bouncer.ajeermdk001.workers.dev](https://bouncer.ajeermdk001.workers.dev) | `wrangler.toml`, `worker/index.js` |
+| Cloudflare Workers | the site and `/api/scan` | [bouncer-gates.ajeermdk001.workers.dev](https://bouncer-gates.ajeermdk001.workers.dev) | `wrangler.toml`, `worker/index.js` |
 | Railway | the hosted API on its own | [bouncer-production-9470.up.railway.app](https://bouncer-production-9470.up.railway.app/health) | `railway.json`, `server/index.mjs` |
 | npm | the CLI | [`bouncer-gates`](https://www.npmjs.com/package/bouncer-gates) | `package.json` |
 
@@ -43,6 +43,15 @@ curl -X POST https://<your-host>/api/scan \
 You want a `scope/raw-client` finding back. In the browser, the playground footer
 should read **ran on a Cloudflare Worker**. If it says **ran in this tab**, the
 endpoint is not there and the fallback is covering for it.
+
+### The usage counter
+
+`/api/ping` writes to an Analytics Engine dataset declared in `wrangler.toml`.
+Analytics Engine has to be enabled once for the account, in the dashboard under
+Workers, or `wrangler deploy` refuses the binding with error 10089. After that
+the dataset appears on first write. `npm run stats` with `CF_ACCOUNT_ID` and a
+`CF_API_TOKEN` that has Account Analytics: Read prints the numbers. What the
+client sends is in [telemetry.md](telemetry.md).
 
 ## Railway
 
@@ -98,9 +107,9 @@ npm publish --access public
 git push --follow-tags
 ```
 
-The package is **`bouncer-gates`**. The plain `bouncer` name was already taken on
+The package is **`bouncer-gates`**. The plain `bouncer-gates` name was already taken on
 npm by an unrelated package, which is worth knowing because an earlier README told
-people to run `npx bouncer` and that would have executed a stranger's code.
+people to run `npx bouncer-gates` and that would have executed a stranger's code.
 
 `files` in `package.json` ships `bin`, `gates`, the README and the licence only.
 The site, the tests and the tooling are not published.

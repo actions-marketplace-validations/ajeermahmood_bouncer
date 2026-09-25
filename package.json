@@ -1,19 +1,20 @@
 {
   "name": "bouncer-gates",
-  "version": "0.2.5",
+  "version": "0.5.0",
+  "mcpName": "io.github.ajeermahmood/bouncer-gates",
   "description": "CI gates that let anyone contribute to a codebase without being able to break it.",
   "type": "module",
   "license": "MIT",
   "author": "Ajeer Mohammed",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ajeermahmood/bouncer"
+    "url": "https://github.com/ajeermahmood/bouncer-gates"
   },
   "engines": {
     "node": ">=20"
   },
   "bin": {
-    "bouncer": "./bin/bouncer.mjs"
+    "bouncer-gates": "./bin/bouncer-gates.mjs"
   },
   "files": [
     "bin",
@@ -22,10 +23,11 @@
     "LICENSE"
   ],
   "scripts": {
-    "check": "node bin/bouncer.mjs",
-    "check:changed": "node bin/bouncer.mjs --changed",
-    "baseline": "node bin/bouncer.mjs --baseline-write",
+    "check": "node bin/bouncer-gates.mjs",
+    "check:changed": "node bin/bouncer-gates.mjs --changed",
+    "baseline": "node bin/bouncer-gates.mjs --baseline-write",
     "bench": "node tools/bench.mjs",
+    "stats": "node tools/stats.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "astro dev",
@@ -34,14 +36,14 @@
     "serve": "node server/index.mjs"
   },
   "devDependencies": {
-    "@astrojs/react": "^4.4.2",
+    "@astrojs/react": "^6.0.6",
     "@types/react": "^19.2.4",
     "@types/react-dom": "^19.2.3",
-    "astro": "^5.16.6",
+    "astro": "^7.3.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.3",
     "sass": "^1.86.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   },
   "keywords": [
     "ci",
@@ -52,10 +54,14 @@
     "secrets",
     "migrations",
     "code-review",
-    "devtools"
+    "devtools",
+    "mcp",
+    "claude-code",
+    "cursor",
+    "ai-agents"
   ],
-  "homepage": "https://bouncer.ajeermdk001.workers.dev",
+  "homepage": "https://bouncer-gates.ajeermdk001.workers.dev",
   "bugs": {
-    "url": "https://github.com/ajeermahmood/bouncer/issues"
+    "url": "https://github.com/ajeermahmood/bouncer-gates/issues"
   }
 }

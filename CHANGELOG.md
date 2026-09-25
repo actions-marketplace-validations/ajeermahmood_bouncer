@@ -2,16 +2,205 @@
 
 Notable changes. Dates are the day the work was done.
 
+## 0.5.0 - 2026-09-20
+
+**Breaking.** The project is now called `bouncer-gates` everywhere, matching the
+npm name it has always installed under. 0.4.1 was prepared and never published,
+so its listing work is folded in here.
+
+### What you have to change
+
+| Was | Now |
+|---|---|
+| `bouncer` command | `bouncer-gates` |
+| `// bouncer-ok(scope): why` | `// bouncer-gates-ok(scope): why` |
+| `bouncer.config.json` | `bouncer-gates.config.json` |
+| `bouncer.baseline.json` | `bouncer-gates.baseline.json` |
+| MCP tools `bouncer_scan`, ... | `bouncer_gates_scan`, ... |
+| `~/.bouncer/` | `~/.bouncer-gates/` |
+
+An old `bouncer-ok` comment is not recognised and is not silently ignored: the
+finding it used to suppress comes back and blocks. That is the safe direction,
+and it is visible the first time you run it rather than months later.
+
+`npx bouncer-gates` and the `ajeermahmood/bouncer@v0` action reference both keep
+working, the second because GitHub redirects a renamed repository.
+
+### The MCP registry listing
+
+`server.json` describes the server for the official MCP Registry, and
+`package.json` carries the `mcpName` the registry checks to confirm the npm
+package and the listing are the same project. The listed launch command is
+`npx bouncer-gates --mcp`, because plain `npx bouncer-gates` runs the CLI once
+and exits rather than speaking MCP.
+
+### Dependencies
+
+Astro 5 to 7 and Vitest 3 to 4, clearing 15 advisories including a critical
+remote code execution through AVIF image optimisation and several stored XSS
+issues. All of them were build-time only: the published package has no
+dependencies at all and ships `bin/`, `gates/`, the README and the licence, so
+no version of this ever shipped vulnerable code to anyone running it. The site
+and the playground are what were exposed.
+
+### The first run printed a crash after a clean scan
+
+The usage ping used `fetch`, which is undici, which keeps its socket pooled
+after the response. The runner calls `process.exit()` immediately afterwards,
+and tearing that pooled handle down while it is still closing trips a libuv
+assertion on Windows:
+
+```
+Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file srcwinasync.c, line 76
+```
+
+The scan itself had already finished and printed correctly, so the tool looked
+like it crashed at the very end of a successful run, and exited 127. It only
+happened on a **first** run, because the daily throttle means later runs send
+nothing, which is exactly the run where somebody has just installed this and is
+deciding whether to trust it.
+
+The ping now goes through `node:https` with `agent: false`, so the request owns
+its socket and closes it with the response. Nothing about what is sent changed.
+A test asserts the transport does not go back to `fetch`.
+
+## 0.4.0 - 2026-09-13
+
+The gates move into the editor, next to the agent writing the code.
+
+### `bouncer-gates --init-agents`, `--mcp` and `--hook`
+
+CI sees a mistake after the pull request exists. An agentic editor can see it
+in the turn it was made. `--mcp` serves the gates over the Model Context
+Protocol on stdio, with no dependencies, so any client can call
+`bouncer_gates_scan`, `bouncer_gates_scan_snippet`, `bouncer_gates_explain` and
+`bouncer_gates_list_gates`. `--hook` reads a post-edit event on stdin, scans the one
+file it names, and exits 2 with the findings when something blocks.
+`--init-agents` writes both into `.mcp.json`, `.cursor/mcp.json` and
+`.claude/settings.json`, merging with whatever is there.
+
+Both paths report a runner failure as an error, never as "no findings", and
+list skipped gates next to the findings. An agent told the code is clean when
+the scope gate could not run would learn the wrong thing.
+
+A file handed over by an editor is scanned whether or not git tracks it yet,
+and an uncommitted `.sql` is treated as a new migration, so the migration gate
+answers inside the editor even in a clone with no base ref.
+
+### The scan is a function
+
+`bin/lib/run.mjs` is what used to be the body of the CLI: git, file reads,
+config, baseline, the gate loop with its try/catch. The CLI, the MCP server and
+the hook all call it. The moment the hook had its own copy of the loop it would
+have been the one caller that let a throwing gate read as clean.
+
+### Telemetry
+
+One anonymous ping a day: a random id, the version, the runtime, the OS and
+the Node major. Nothing about the code. `BOUNCER_TELEMETRY=0` or
+`DO_NOT_TRACK=1` turns it off, the first run says so, and
+[docs/telemetry.md](docs/telemetry.md) is the complete list. `npm run stats`
+reads the numbers back.
+
+## 0.3.0 - 2026-09-05
+
+A precision and adoption release. The gates were read against inputs they had
+never been shown, and the documentation was rewritten for someone who has never
+used a tool like this.
+
+### The scope gate works without a scoped client
+
+Until now the scope gate only checked code that reached around a tenant-scoped
+wrapper. Most codebases do not have one yet, and for them the gate could not see
+anything. `scope.clients` lists plain client names, and every list-style query
+on a tenant-owned model must then mention the tenant column somewhere in the
+call:
+
+```ts
+prisma.order.findMany({ where: { status: "paid" } })   // scope/unscoped-query
+```
+
+Single-row lookups by id are deliberately left alone, and the reference says why.
+
+### `bouncer-gates --init`
+
+Writes a starter `bouncer-gates.config.json`. If the repository has a Prisma schema,
+every model with a `tenantId` field becomes a tenant-owned model, with its
+`@@map` as the table name, and `clients` is set to `["prisma"]`. The tenant column is guessed from the schema (the owner-shaped field on the most
+models, so a schema built on `storeId` works too). The `doc-links`
+repo URL comes from the `origin` remote. The docs had always said the model list
+should be generated from the schema; now something does.
+
+### Secrets
+
+- The placeholder allowance reads only the credential that matched, not the
+  whole line. Any line that also contained `null`, `test` or `undefined` used
+  to excuse a real password on it.
+- `"${DB_PASSWORD}"` and `<fill-me-in>` were never treated as placeholders at
+  all, because there is no word boundary between a quote and a dollar sign. They
+  are now.
+- Committed `.env` files are scanned, and a credential-named variable set to a
+  real-looking value is reported as `secrets/env-file-credential`. Values in
+  `.env` are never quoted, so the assignment rule had never matched them.
+  `.env.example`, `.env.sample` and `.env.template` are left alone.
+- New prefixes: Google API keys, npm tokens, GitLab tokens, SendGrid keys, and
+  `sk-ant-` alongside `sk-proj-`.
+- The AWS documentation key `AKIAIOSFODNN7EXAMPLE` is no longer reported.
+- `.env.example` and friends are scanned but downgraded to warnings, like test
+  fixtures, so a sample `DATABASE_URL` does not block a build.
+
+### Money
+
+`taxRate / 100`, `discountPercent / 100` and `Number(feePct)` are rates, not
+amounts, and are no longer reported. The identifier's own suffix decides.
+
+### Migration safety
+
+- A `DEFAULT` on the line after `NOT NULL` is now seen. The old lookahead
+  stopped at the end of the line, so a safe column was reported.
+- `ADD a INT DEFAULT 1, ADD b INT NOT NULL` now reports `b`. The first clause's
+  default used to excuse the whole statement. Clauses are read one at a time.
+- Statements that only touch a table created in the same migration are skipped.
+  Every Prisma migration that creates a table and then indexes it produced two
+  warnings about locks on a table with no rows.
+- `DROP DEFAULT`, `DROP NOT NULL`, `DROP IDENTITY` and `DROP CONSTRAINT` are no
+  longer read as dropping a column. `ALTER INDEX ... RENAME` and
+  `RENAME CONSTRAINT` are no longer read as a breaking rename. A `NOT NULL`
+  identity or serial column is no longer reported.
+- Locally, with no `--base` given, the usual branch names are tried in order
+  (`origin/main`, `origin/master`, `main`, `master`) so a first run on a laptop
+  does not skip the gate over a branch nobody mentioned.
+
+### Doc links
+
+Links inside fenced code blocks and inline code spans are no longer read as
+links. The gate reference shows a broken link as its example of what the gate
+catches, and the gate reported its own example. Any README with a markdown
+sample would have hit the same thing.
+
+### Documentation
+
+The README is a fifth of its old length and written for a first-time user:
+what it checks with an example each, how to run it, what to do when it finds
+something, and a short glossary. The essays it used to carry moved to
+`docs/design-notes.md`. The gate reference now has a bad example and a fixed
+one for every gate, and a plain "what it misses" list.
+
+### Tests
+
+115, up from 86. Every fix above has a test that names the mistake.
+
+
 ## 0.2.5 - 2026-09-03
 
 ### A GitHub Action
 
 `action.yml` at the repository root, so a consumer writes
-`uses: ajeermahmood/bouncer@v0` instead of copying the npx line and the SARIF
+`uses: ajeermahmood/bouncer-gates@v0` instead of copying the npx line and the SARIF
 plumbing. It is a composite action around the npm package, not a second
 implementation: the same CLI runs, with `version` pinned by the consumer.
 
-It writes `bouncer-findings.json` and a SARIF file even when the gates fail, so
+It writes `bouncer-gates-findings.json` and a SARIF file even when the gates fail, so
 a later step can explain the failure on the PR. It exits with the CLI's own code,
 so `1` (findings) and `2` (the runner could not do its job) stay distinguishable,
 and it warns by name when the checkout is shallow, which is the one setup mistake
@@ -30,7 +219,7 @@ reading the project against its own claims.
 
 `gates/lib/finding.mjs` used **raw NUL bytes** as fingerprint separators. The
 runtime behaviour was correct, but the file was binary, and the runner skips
-binary files. So Bouncer's own core library was never scanned by any gate, for
+binary files. So bouncer-gates's own core library was never scanned by any gate, for
 several releases, and nothing in the output hinted at it.
 
 Replaced with the escape sequence for the same character, so fingerprints are
@@ -66,7 +255,7 @@ caller imports a gate directly.
 
 - The playground received the `unavailable` array and dropped it, so the page
   showed three gates' results while implying five ran.
-- `globToRe` was exported from `bin/bouncer.mjs`, which runs the whole CLI at
+- `globToRe` was exported from `bin/bouncer-gates.mjs`, which runs the whole CLI at
   import time, so it could never be tested. Moved to `gates/lib/glob.mjs` and
   covered.
 - Removed a dead `redact()` export and an unused `gateByName()`.
@@ -96,10 +285,10 @@ caller imports a gate directly.
 
 ## 0.2.2 - 2026-08-31
 
-- **The install command was wrong.** Every doc said `npx bouncer`. That name
+- **The install command was wrong.** Every doc said `npx bouncer-gates`. That name
   belongs to an unrelated package already on npm at 0.0.5, so the first command in
   the README would have downloaded and run a stranger's code. Published as
-  `bouncer-gates`; the binary it installs is still `bouncer`.
+  `bouncer-gates`; the binary it installs is still `bouncer-gates`.
 - **Added a Cloudflare Worker entry** (`worker/index.js` and `wrangler.toml`) so
   `/api/scan` exists on a Workers deployment. `functions/api/scan.js` is the Pages
   convention and Workers ignores it, so the first deployment served the static 404
@@ -174,12 +363,12 @@ three families.
   repository root, and no longer carries regex state between files.
 - New migration rules: `migration/set-not-null` and `migration/validated-fk`.
 - Removed NUL bytes used as placeholder tokens in the runner's glob compiler. They
-  worked, and they made the file read as binary to `grep` and to Bouncer's own
+  worked, and they made the file read as binary to `grep` and to bouncer-gates's own
   file reader, so the tool could not scan its own runner.
 
 ### Features
 
-- **`--baseline-write` and `bouncer.baseline.json`.** Grandfather what a codebase
+- **`--baseline-write` and `bouncer-gates.baseline.json`.** Grandfather what a codebase
   already has so a gate can be switched on without fixing two hundred things
   first. Fingerprints are content-based, not line-based, so a grandfathered
   finding survives code moving and starts blocking again the moment its line is
