@@ -63,6 +63,8 @@ Any other MCP client can run `npx -y bouncer-gates --mcp`, and any post-edit
 hook can pipe its event to `npx -y bouncer-gates --hook`.
 [How it works, and what it will not do](https://github.com/ajeermahmood/bouncer-gates/blob/main/docs/agents.md).
 
+[![Bouncer Gates MCP server](https://mcprush.com/badge/bouncer-gates-mcp/card.svg)](https://mcprush.com/to/bouncer-gates-mcp?ref=badge)
+
 ## What it checks
 
 | Check | Catches | Example of what it stops |
