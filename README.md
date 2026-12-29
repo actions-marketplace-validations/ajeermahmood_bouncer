@@ -63,6 +63,8 @@ Any other MCP client can run `npx -y bouncer-gates --mcp`, and any post-edit
 hook can pipe its event to `npx -y bouncer-gates --hook`.
 [How it works, and what it will not do](https://github.com/ajeermahmood/bouncer-gates/blob/main/docs/agents.md).
 
+[![Bouncer Gates MCP server](https://mcprush.com/badge/bouncer-gates-mcp/card.svg)](https://mcprush.com/to/bouncer-gates-mcp?ref=badge)
+
 ## What it checks
 
 | Check | Catches | Example of what it stops |
@@ -218,6 +220,7 @@ npm run dev                     # the playground site
 
 MIT. Take any of it.
 
-Built by [Ajeer Mohammed](https://ajeer.website). The rules come from running
-checks like these across eight production repositories, on a multi-tenant
-platform where missing one meant a merchant seeing another merchant's orders.
+Built by [Ajeer Mohammed](https://ajeer.website). The rules come from the checks
+that gate a multi-tenant platform where most of the code is written by a coding
+agent, and where missing one meant a merchant seeing another merchant's orders.
+[How that workflow fits together](https://ajeer.website/how-i-work).
